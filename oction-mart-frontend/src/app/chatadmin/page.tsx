@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-
-const BASE_URL = "http://localhost:8000/api"; // Django API prefix
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { FaSearch, FaPaperPlane, FaUser } from "react-icons/fa";
 
 interface Conversation {
   id: number;
@@ -18,7 +17,7 @@ interface Message {
   id: number;
   sender?: {
     id: number;
-    name: string;
+    username: string;
     type?: "buyer" | "seller";
   };
   message: string;
@@ -27,6 +26,7 @@ interface Message {
 
 const AdminChat: React.FC = () => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
   const [loadingConversations, setLoadingConversations] = useState(true);
   const [selectedReceiver, setSelectedReceiver] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -34,9 +34,10 @@ const AdminChat: React.FC = () => {
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
-
+const BASE_URL = "http://localhost:8000/api"; // Django API prefix
   // Load admin user & token
   useEffect(() => {
     const storedToken = localStorage.getItem("accessToken");
@@ -51,7 +52,7 @@ const AdminChat: React.FC = () => {
   }, []);
 
   // Fetch conversations
-  const fetchConversations = async () => {
+  const fetchConversations = useCallback(async () => {
     if (!token || !currentUserId) return;
     setLoadingConversations(true);
     try {
@@ -61,13 +62,14 @@ const AdminChat: React.FC = () => {
       if (res.ok) {
         const data: Conversation[] = await res.json();
         setConversations(data);
+        setFilteredConversations(data);
       }
     } catch (err) {
       console.error("Error fetching conversations:", err);
     } finally {
       setLoadingConversations(false);
     }
-  };
+  }, [token, currentUserId]);
 
   useEffect(() => {
     if (token && currentUserId) {
@@ -75,10 +77,21 @@ const AdminChat: React.FC = () => {
       const interval = setInterval(fetchConversations, 10000);
       return () => clearInterval(interval);
     }
-  }, [token, currentUserId]);
+  }, [token, currentUserId, fetchConversations]);
+
+  // Filter conversations based on search query
+  useEffect(() => {
+    setFilteredConversations(
+      conversations.filter(
+        (conv) =>
+          conv.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          conv.type.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    );
+  }, [searchQuery, conversations]);
 
   // Fetch chat history
-  const fetchChatHistory = async () => {
+  const fetchChatHistory = useCallback(async () => {
     if (!selectedReceiver || !token) return;
     setLoadingMessages(true);
     try {
@@ -94,7 +107,7 @@ const AdminChat: React.FC = () => {
     } finally {
       setLoadingMessages(false);
     }
-  };
+  }, [selectedReceiver, token]);
 
   useEffect(() => {
     if (selectedReceiver) {
@@ -104,10 +117,10 @@ const AdminChat: React.FC = () => {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
     };
-  }, [selectedReceiver, token]);
+  }, [selectedReceiver, fetchChatHistory]);
 
   // SSE
-  const startSSE = () => {
+  const startSSE = useCallback(() => {
     if (!selectedReceiver || !token) return;
 
     if (eventSourceRef.current) {
@@ -136,14 +149,19 @@ const AdminChat: React.FC = () => {
         setTimeout(startSSE, 3000);
       }
     };
-  };
+  }, [selectedReceiver, token, messages]);
 
   useEffect(() => {
     if (selectedReceiver) {
       const timer = setTimeout(startSSE, 500);
       return () => clearTimeout(timer);
     }
-  }, [selectedReceiver]);
+  }, [selectedReceiver, startSSE]);
+
+  // Auto-scroll to latest message
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   // Send message
   const sendMessage = async () => {
@@ -172,42 +190,61 @@ const AdminChat: React.FC = () => {
     }
   };
 
-  // Check if message is sent by admin
   const isAdminMessage = (msg: Message) => {
     if (!currentUserId || !msg.sender) return false;
     return msg.sender.id === currentUserId;
   };
 
-  // Get selected user object
   const selectedUser = conversations.find((c) => c.id === selectedReceiver) || null;
-
 
   return (
     <div className="admin-chat-page">
       <header className="header">
-        <h1>Admin Support Dashboard</h1>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: '0.5rem' }}>
+        <h1 style={{color:"GrayText"} }>Admin Support Dashboard</h1>
+        </div>
         <p>Manage queries from buyers and sellers</p>
       </header>
 
       <main className="main-container">
         {/* Sidebar */}
-        <section className="sidebar">
-          <h2 className="sidebar-title">User Queries ({conversations.length})</h2>
+        <section className="sidebar" role="region" aria-label="User Queries">
+          <div className="sidebar-header">
+            <h2 className="sidebar-title" style={{color:"ButtonShadow"}}>User Queries ({conversations.length})</h2>
+            <div className="search-wrapper">
+              <FaSearch className="search-icon" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search users..."
+                className="search-input"
+                aria-label="Search conversations"
+              />
+            </div>
+          </div>
           {loadingConversations ? (
             <div className="loading">Loading...</div>
-          ) : conversations.length === 0 ? (
-            <div className="no-conversations">No active queries yet. Wait for users to message.</div>
+          ) : filteredConversations.length === 0 ? (
+            <div className="no-conversations">No matching queries found.</div>
           ) : (
-            conversations.map(conv => (
+            filteredConversations.map((conv) => (
               <div
                 key={conv.id}
-                className={`conversation-item ${selectedReceiver === conv.id ? 'selected' : ''}`}
+                className={`conversation-item ${selectedReceiver === conv.id ? "selected" : ""}`}
                 onClick={() => setSelectedReceiver(conv.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && setSelectedReceiver(conv.id)}
+                aria-label={`Select conversation with ${conv.name}`}
               >
-                <img src={conv.avatar} alt={conv.name} className="user-avatar" />
+                <img src={conv.avatar} alt={`${conv.name}'s avatar`} className="user-avatar" />
                 <div className="conv-info">
                   <div className="conv-name">{conv.name}</div>
-                  <span className={`conv-type ${conv.type}`}>{conv.type.toUpperCase()}</span>
+                  <span className={`conv-type ${conv.type}`}>
+                    {conv.type.toUpperCase()}
+                    {conv.unread ? <span className="unread-count">{conv.unread}</span> : null}
+                  </span>
                   <div className="conv-last-msg" title={conv.last_message}>
                     {conv.last_message.length > 50 ? `${conv.last_message.substring(0, 50)}...` : conv.last_message}
                   </div>
@@ -219,36 +256,48 @@ const AdminChat: React.FC = () => {
         </section>
 
         {/* Chat Area */}
-        <section className="chat-section">
+        <section className="chat-section" role="region" aria-label="Chat Area">
           {selectedReceiver ? (
             <>
               <div className="chat-header">
-                <h2>{selectedUser?.name} ({selectedUser?.type})</h2>
+                <h2>
+                  <FaUser className="chat-header-icon" /> {selectedUser?.name} ({selectedUser?.type})
+                </h2>
               </div>
-              <div className="messages-container">
+              <div className="messages-container" role="log" aria-live="polite">
                 {loadingMessages ? (
                   <div className="loading">Loading messages...</div>
                 ) : messages.length === 0 ? (
                   <div className="no-messages">No messages yet. Respond to start.</div>
                 ) : (
-                  messages.map(msg => msg?.id && (
-                    <div
-                      key={msg.id}
-                      className={`message-wrapper ${isAdminMessage(msg) ? 'admin-msg' : 'user-msg'}`}
-                    >
-                      <div
-  className={`message ${
-    isAdminMessage(msg) ? 'admin-message' : `user-message ${msg.sender?.type || ''}`
-  }`}
->
+                  messages.map(
+                    (msg) =>
+                      msg?.id && (
+                        <div
+                          key={msg.id}
+                          className={`message-wrapper ${isAdminMessage(msg) ? "admin-msg" : "user-msg"}`}
+                        >
+                          <div
+                            className={`message ${
+                              isAdminMessage(msg) ? "admin-message" : `user-message ${msg.sender?.type || ""}`
+                            }`}
+                            role="article"
+                            aria-label={`${isAdminMessage(msg) ? "Admin" : msg.sender?.name} message: ${msg.message}`}
+                          >
+                            <div className="message-text">
+  <strong>{isAdminMessage(msg) ? "Admin" : msg.sender?.username}:</strong> {msg.message}
+</div>
 
-                        <div className="message-text">{msg.message}</div>
-                        <div className="message-time">
-                          {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            <div className="message-time">
+                              {new Date(msg.timestamp).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  ))
+                      )
+                  )
                 )}
                 <div ref={messagesEndRef} />
               </div>
@@ -257,21 +306,25 @@ const AdminChat: React.FC = () => {
                   <input
                     type="text"
                     value={inputMessage}
-                    onChange={e => setInputMessage(e.target.value)}
+                    onChange={(e) => setInputMessage(e.target.value)}
                     onKeyPress={handleKeyPress}
                     placeholder="Type your response..."
                     className="message-input"
+                    aria-label="Type your message"
                   />
-                  <button onClick={sendMessage} className="send-btn" disabled={!inputMessage.trim()}>
-                    Send
+                  <button
+                    onClick={sendMessage}
+                    className="send-btn"
+                    disabled={!inputMessage.trim()}
+                    aria-label="Send message"
+                  >
+                    <FaPaperPlane />
                   </button>
                 </div>
               </div>
             </>
           ) : (
-            <div className="no-selection">
-              Select a user query to respond
-            </div>
+            <div className="no-selection">Select a user query to respond</div>
           )}
         </section>
       </main>
@@ -281,84 +334,114 @@ const AdminChat: React.FC = () => {
           height: 100vh;
           display: flex;
           flex-direction: column;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          color: #333;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          background: linear-gradient(145deg, #1e1e2f 0%, #2a2a4a 100%);
+          color: #e0e0e0;
         }
 
         .header {
-          background: rgba(255, 255, 255, 0.1);
-          backdrop-filter: blur(10px);
-          padding: 20px;
+          background: rgba(0, 0, 0, 0.2);
+          backdrop-filter: blur(12px);
+          padding: 1.5rem;
           text-align: center;
-          color: white;
-          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+          color: #fff;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
         }
 
         .header h1 {
-          margin: 0 0 5px 0;
-          font-size: 1.8rem;
-          font-weight: 600;
+          margin: 0 0 8px 0;
+          font-size: 1.75rem;
+          font-weight: 700;
         }
 
         .header p {
           margin: 0;
-          opacity: 0.9;
-          font-size: 1rem;
+          font-size: 0.9rem;
+          opacity: 0.8;
         }
 
         .main-container {
           display: flex;
           flex: 1;
           overflow: hidden;
-          background: #181818;
-          color: #fff;
+          background: #1a1a2e;
         }
 
         .sidebar {
-          width: 300px;
-          background: #232323;
-          padding: 1rem;
+          width: 320px;
+          background: #22223b;
+          padding: 1.5rem;
           overflow-y: auto;
+          border-right: 1px solid #33334d;
+        }
+
+        .sidebar-header {
+          margin-bottom: 1.5rem;
         }
 
         .sidebar-title {
-          font-size: 20px;
+          font-size: 1.25rem;
           font-weight: 600;
-          margin-bottom: 24px;
+          margin: 0 0 1rem 0;
         }
 
-        .loading, .no-conversations {
-          color: #bbb;
+        .search-wrapper {
+          display: flex;
+          align-items: center;
+          background: #2c2c4e;
+          border-radius: 8px;
+          padding: 0.5rem;
+        }
+
+        .search-icon {
+          color: #888;
+          margin: 0 0.5rem;
+        }
+
+        .search-input {
+          flex: 1;
+          background: transparent;
+          border: none;
+          color: #e0e0e0;
+          outline: none;
+          font-size: 0.9rem;
+        }
+
+        .loading,
+        .no-conversations {
+          color: #888;
           text-align: center;
-          padding: 20px;
+          padding: 1.5rem;
           font-style: italic;
+          font-size: 0.9rem;
         }
 
         .conversation-item {
           display: flex;
           align-items: center;
           background: transparent;
-          border-radius: 12px;
-          padding: 12px;
-          margin-bottom: 8px;
+          border-radius: 10px;
+          padding: 0.75rem;
+          margin-bottom: 0.5rem;
           cursor: pointer;
-          transition: background 0.2s ease;
+          transition: background 0.3s ease, transform 0.2s ease;
         }
 
         .conversation-item:hover {
-          background: #333;
+          background: #2c2c4e;
+          transform: translateY(-2px);
         }
 
         .conversation-item.selected {
-          background: #8A2BE2;
+          background: #6c63ff;
+          color: #fff;
         }
 
         .user-avatar {
-          width: 40px;
-          height: 40px;
+          width: 36px;
+          height: 36px;
           border-radius: 50%;
-          margin-right: 12px;
+          margin-right: 0.75rem;
           object-fit: cover;
           background: #444;
         }
@@ -369,42 +452,51 @@ const AdminChat: React.FC = () => {
 
         .conv-name {
           font-weight: 600;
-          font-size: 14px;
-          margin-bottom: 2px;
+          font-size: 0.95rem;
+          margin-bottom: 0.25rem;
         }
 
         .conv-type {
-          font-size: 11px;
-          padding: 2px 6px;
+          font-size: 0.7rem;
+          padding: 0.25rem 0.5rem;
           border-radius: 4px;
-          color: white;
+          color: #fff;
           font-weight: 500;
-          background: #555;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
         }
 
         .conv-type.buyer {
-          background: #4facfe;
+          background: #4c8bf5;
         }
 
         .conv-type.seller {
-          background: #43e97b;
+          background: #38c172;
+        }
+
+        .unread-count {
+          background: #ff4d4f;
+          color: #fff;
+          font-size: 0.65rem;
+          padding: 0.2rem 0.4rem;
+          border-radius: 10px;
         }
 
         .conv-last-msg {
-          color: #bbb;
-          font-size: 12px;
-          margin-top: 4px;
+          color: #aaa;
+          font-size: 0.85rem;
+          margin-top: 0.25rem;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
 
         .conv-time {
-          color: #bbb;
-          font-size: 12px;
+          color: #aaa;
+          font-size: 0.75rem;
           text-align: right;
-          min-width: 100px;
-          font-size: 10px;
+          min-width: 80px;
         }
 
         .chat-section {
@@ -415,124 +507,138 @@ const AdminChat: React.FC = () => {
 
         .chat-header {
           padding: 1rem;
-          border-bottom: 1px solid #333;
-          background: #232323;
+          border-bottom: 1px solid #33334d;
+          background: #22223b;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .chat-header-icon {
+          color: #6c63ff;
         }
 
         .chat-header h2 {
           margin: 0;
-          font-size: 20px;
+          font-size: 1.25rem;
           font-weight: 600;
         }
 
         .messages-container {
           flex: 1;
           overflow-y: auto;
-          padding: 1rem;
-          background: #181818;
+          padding: 1.5rem;
+          background: #1a1a2e;
           display: flex;
           flex-direction: column;
-          gap: 16px;
+          gap: 1rem;
         }
 
         .message-wrapper {
           display: flex;
           justify-content: flex-start;
+          animation: fadeIn 0.3s ease;
         }
 
         .admin-msg {
-          justify-content: flex-end !important;
+          justify-content: flex-end;
         }
 
         .message {
           max-width: 70%;
-          padding: 12px;
-          border-radius: 16px;
+          padding: 0.75rem 1rem;
+          border-radius: 12px;
           word-wrap: break-word;
           position: relative;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
         .admin-message {
-          background: #8A2BE2;
+          background: #6c63ff;
           color: #fff;
         }
 
         .user-message {
-          background: #333;
-          color: #fff;
+          background: #2c2c4e;
+          color: #e0e0e0;
           border-left: 4px solid #555;
         }
 
         .user-message.buyer {
-          border-left-color: #4facfe;
+          border-left-color: #4c8bf5;
         }
 
         .user-message.seller {
-          border-left-color: #43e97b;
+          border-left-color: #38c172;
         }
 
         .message-text {
-          font-size: 14px;
-          margin-bottom: 4px;
+          font-size: 0.9rem;
+          margin-bottom: 0.25rem;
         }
 
         .message-time {
-          font-size: 12px;
-          color: #bbb;
+          font-size: 0.75rem;
+          color: #aaa;
           text-align: right;
         }
 
-        .no-messages, .no-selection, .loading {
+        .no-messages,
+        .no-selection,
+        .loading {
           flex: 1;
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #bbb;
+          color: #888;
           font-style: italic;
+          font-size: 0.9rem;
         }
 
         .input-section {
           padding: 1rem;
-          border-top: 1px solid #333;
-          background: #232323;
+          border-top: 1px solid #33334d;
+          background: #22223b;
         }
 
         .input-wrapper {
           display: flex;
-          gap: 8px;
+          gap: 0.5rem;
+          background: #2c2c4e;
+          border-radius: 12px;
+          padding: 0.5rem;
         }
 
         .message-input {
           flex: 1;
-          background: #333;
+          background: transparent;
           border: none;
-          border-radius: 20px;
-          padding: 0.75rem 1rem;
-          color: #fff;
+          color: #e0e0e0;
           outline: none;
-          font-size: 14px;
+          font-size: 0.9rem;
+          padding: 0.5rem;
         }
 
         .send-btn {
-          background: #8A2BE2;
+          background: #6c63ff;
           color: #fff;
           border: none;
-          font-size: 14px;
-          font-weight: 600;
-          border-radius: 6px;
-          padding: 0.4rem 1.2rem;
+          border-radius: 8px;
+          padding: 0.5rem;
           cursor: pointer;
-          transition: opacity 0.2s;
-          min-width: 60px;
+          transition: background 0.2s ease;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
 
         .send-btn:disabled {
-          opacity: 0.5;
+          background: #555;
           cursor: not-allowed;
         }
 
         .send-btn:hover:not(:disabled) {
-          opacity: 0.9;
+          background: #5a54d9;
         }
 
         /* Scrollbar */
@@ -543,18 +649,29 @@ const AdminChat: React.FC = () => {
 
         .messages-container::-webkit-scrollbar-track,
         .sidebar::-webkit-scrollbar-track {
-          background: #232323;
+          background: #22223b;
         }
 
         .messages-container::-webkit-scrollbar-thumb,
         .sidebar::-webkit-scrollbar-thumb {
-          background: #555;
+          background: #6c63ff;
           border-radius: 3px;
         }
 
         .messages-container::-webkit-scrollbar-thumb:hover,
         .sidebar::-webkit-scrollbar-thumb:hover {
-          background: #777;
+          background: #5a54d9;
+        }
+
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
         }
 
         @media (max-width: 768px) {
@@ -563,8 +680,12 @@ const AdminChat: React.FC = () => {
           }
           .sidebar {
             width: 100%;
-            height: auto;
-            max-height: 40vh;
+            max-height: 50vh;
+            border-right: none;
+            border-bottom: 1px solid #33334d;
+          }
+          .chat-section {
+            flex: 1;
           }
         }
       `}</style>

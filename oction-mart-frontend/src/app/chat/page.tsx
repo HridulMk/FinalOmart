@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
 
 const BASE_URL = 'http://localhost:8000/api'; // Your Django API prefix
-const ADMIN_ID = 1; // Admin ID for support
+const ADMIN_ID = 1 ; // Admin ID for support
 
 export default function Chat() {
   const [conversations, setConversations] = useState<any[]>([]);
@@ -187,7 +187,7 @@ useEffect(() => {
       <header style={{ width: "100%", minHeight: 580, position: "relative", display: "flex", flexDirection: "column", background: `url('/products/III.png') center/cover no-repeat` }}>
         <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(255,255,255,0.55)", zIndex: 0 }} />
         <div style={{ position: "relative", zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, minHeight: 260, marginTop: 18 }}>
-          <img src="/products/product1.jpg" alt="logo" style={{ width: 120, height: 120, borderRadius: 16, marginBottom: 12, background: "#fff", objectFit: "cover" }} />
+          <img src="/logo2.jpg" alt="logo" style={{ width: 120, height: 120, borderRadius: 16, marginBottom: 12, objectFit: "cover" }} />
           <h1 style={{ fontSize: 48, fontWeight: 700, color: "black", margin: 0, letterSpacing: 1, textShadow: "0 2px 8px #fff8" }}>Support Chat</h1>
           <div style={{ color: "black", fontSize: 22, margin: "10px 0 24px 0", fontWeight: 500, textShadow: "0 2px 8px #fff8" }}>Chat with admin for queries and support</div>
           <button style={startSellingBtnStyle} onClick={startNewSupportChat}>New Support Query</button>
@@ -227,7 +227,7 @@ useEffect(() => {
                     messages.map(msg => msg?.id && (
                       <div key={msg.id} style={{ display: "flex", justifyContent: msg.sender?.id === currentUserId ? "flex-end" : "flex-start", marginBottom: 16 }}>
                         <div style={{ maxWidth: "70%", padding: 12, borderRadius: 16, background: msg.sender?.id === currentUserId ? "#8A2BE2" : "#333", color: "#fff", wordWrap: "break-word" }}>
-                          <div style={{ fontSize: 14, marginBottom: 4 }}>{msg.message}</div>
+                          <div style={{ fontSize: 14, marginBottom: 4 }}>{msg.userId}{msg.message}</div>
                           <div style={{ fontSize: 12, color: "#bbb", textAlign: msg.sender?.id === currentUserId ? "right" : "left" }}>
                             {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>

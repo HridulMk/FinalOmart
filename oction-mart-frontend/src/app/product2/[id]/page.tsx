@@ -459,7 +459,7 @@ const handleAddToWatchlist = async () => {
       <h4 style={{ color: "gold", textShadow: "1px 1px 3px rgba(0,0,0,0.3)" }}>🎉 Congratulations!</h4>
       <p>You won the auction with a bid of <strong>${highestBid.amount}</strong></p>
       <button
-        onClick={() => router.push(`/payment/${item.id}`)} // or your routing logic
+        onClick={() => router.push(`/payment/`)} // or your routing logic
         style={{
           marginTop: "1rem",
           background: "#00cc88",

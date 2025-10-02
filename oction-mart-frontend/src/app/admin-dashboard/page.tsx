@@ -279,7 +279,7 @@ export default function AdminDashboard() {
         {/* Top header */}
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 700 }}>
+            <Typography variant="h5" color="textPrimary"  sx={{ fontWeight: 700 }}>
               Admin Dashboard
             </Typography>
             <Typography variant="body2" color="text.secondary">
@@ -302,7 +302,7 @@ export default function AdminDashboard() {
         </Box>
 
         {/* Stats Cards */}
-        <Grid container spacing={3} justifyContent="center" sx={{ mb: 3 }}>
+        <Grid container spacing={11} justifyContent="center" sx={{ mb: 3 }}>
           <Grid item xs={12} sm={6} md={3}>
             <Card sx={(t) => ({ ...cardBaseSx(t) })}>
               <CardContent sx={cardContentSx}>
@@ -322,7 +322,7 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid item xs={12} sm={6} md={3} >
             <Card sx={(t) => ({ ...cardBaseSx(t) })}>
               <CardContent sx={cardContentSx}>
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -382,11 +382,11 @@ export default function AdminDashboard() {
         </Grid>
 
         {/* User Types Breakdown */}
-        <Grid container spacing={3} sx={{ mb: 3 }}>
+        <Grid container spacing={3} sx={{ mb: 3 }} justifyContent="center" >
           <Grid item xs={12} md={4}>
             <Card sx={(t) => ({ ...cardBaseSx(t) })}>
               <CardContent sx={cardContentSx}>
-                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+                <Typography variant="h6" color="textPrimary"  sx={{ fontWeight: 600, mb: 2 }}>
                   User Types
                 </Typography>
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -399,13 +399,13 @@ export default function AdminDashboard() {
           </Grid>
 
           {/* Recent Registrations */}
-          <Grid item xs={12} md={8}>
+          <Grid item xs={120} md={8}>
             <Card sx={(t) => ({ ...cardBaseSx(t) })}>
               <CardContent sx={cardContentSx}>
-                <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, display: "flex", alignItems: "center", gap: 1 }}>
+                <Typography variant="h6" color="textPrimary"  sx={{ fontWeight: 600, mb: 2, display: "flex", alignItems: "center", gap: 1 }}>
                   <AccessTimeIcon /> Recent Registrations
                 </Typography>
-                <List sx={{ p: 0, maxHeight: 300, minWidth:300, overflow: "auto" }}>
+                <List sx={{ p: 0, maxHeight: 300, minWidth:500, overflow: "auto" }}>
                   {dashboardData.recent_registrations.map((reg) => (
                     <React.Fragment key={reg.id}>
                       <ListItem sx={{ py: 1 }}>
@@ -445,7 +445,7 @@ export default function AdminDashboard() {
                         variant="contained" 
                         color="success" 
                         size="large"
-                        onClick={() => router.push(`/chat`)}
+                        onClick={() => router.push(`/chatadmin/`)}
                     >
                         Support User Chat
                     </Button>
