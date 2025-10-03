@@ -13,6 +13,9 @@ class AuctionView(generics.ListAPIView):
     serializer_class = AuctionsSerializer
     
     queryset = AuctionItem.objects.filter(approval_status='approved', is_active=True)
+    
+      # Disable pagination
+    pagination_class = None
 
 
 class AuctionListView(generics.ListAPIView):
@@ -57,6 +60,10 @@ class AuctionListView(generics.ListAPIView):
             )
         
         return queryset
+    
+      # Disable pagination
+    pagination_class = None
+
 
 
 class AuctionReviewDetailView(generics.RetrieveAPIView,generics.UpdateAPIView,generics.CreateAPIView):
@@ -64,6 +71,11 @@ class AuctionReviewDetailView(generics.RetrieveAPIView,generics.UpdateAPIView,ge
     serializer_class = AuctionScheduleSerializer
     permission_classes = [permissions.AllowAny]
     queryset = AuctionItem.objects.all()
+    
+    
+      # Disable pagination
+    pagination_class = None
+
 
 
 
@@ -71,6 +83,11 @@ class AuctionReviewUpdateView(generics.UpdateAPIView):
     queryset = AuctionItem.objects.all()
     serializer_class = AuctionItemSerializer
     permission_classes = [permissions.AllowAny]
+    
+    
+      # Disable pagination
+    pagination_class = None
+
 
 
 
@@ -79,6 +96,11 @@ class AuctionDetailView(generics.RetrieveAPIView):
     serializer_class = AuctionItemSerializer
     permission_classes = [permissions.AllowAny]
     queryset = AuctionItem.objects.filter(approval_status='approved', is_active=True)
+    
+    
+      # Disable pagination
+    pagination_class = None
+
 
 
 

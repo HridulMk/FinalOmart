@@ -120,25 +120,22 @@ const AdminHeader = () => {
                 style={{ display: "flex", alignItems: "center", cursor: "pointer" }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+  {user?.profile_pic ? (
   <img
-    key={user?.profile_pic}
-    src={`${user?.profile_pic}`}
+    key={user.profile_pic}
+    src={user.profile_pic}
     alt="Profile"
     width={40}
     height={40}
-    style={{ borderRadius: '150%',
+    style={{
+      borderRadius: '50%',
       objectFit: 'cover',
-      overflow: 'hidden',
       width: 40,
       height: 40,
-      padding: 0,
-      margin: 0,
-      display: 'block',
-      // border: "2px solid #fff",
-      boxShadow: "0 1px 4px rgba(0,0,0,0.12)",
-
-     }}
+    }}
   />
+) : null}
+
   <span>{user?.id}</span>
 </div>
                 <span

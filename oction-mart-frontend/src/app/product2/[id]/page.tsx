@@ -43,7 +43,7 @@ const ProductPage = () => {
   // Load token
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("authToken"));
+      setToken(localStorage.getItem("accessToken"));
     }
   }, []);
 

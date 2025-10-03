@@ -31,6 +31,7 @@ import ListItemText from "@mui/material/ListItemText";
 import ListItemAvatar from "@mui/material/ListItemAvatar";
 import Badge from "@mui/material/Badge";
 import Switch from "@mui/material/Switch";
+import CircularProgress from "@mui/material/CircularProgress";
 
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import NotificationsIcon from "@mui/icons-material/Notifications";
@@ -61,9 +62,12 @@ import {
   scheduleAuctionItem,
 } from "@/api/services/auctions";
 
+// New API import for dashboard data
+import { fetchAuctioneerDashboard } from "@/api/services/dashboard"; // Assuming this fetches from the backend URL
+
 /* -------------------------
-   Shared style / helpers
-   ------------------------- */
+   Shared style / helpers
+   ------------------------- */
 
 const cardContentSx = { p: 3 }; // p:3 -> ~24px
 const auctionCardContentSx = { p: 2 }; // inner auction card content
@@ -78,13 +82,14 @@ const cardBaseSx = (theme: any) => ({
 });
 
 const getStatusChipColor = (status: string) => {
-  switch (status) {
-    case "Live":
+  switch (status.toLowerCase()) {
+    case "live":
       return "success";
-    case "Upcoming":
+    case "upcoming":
       return "primary";
-    case "Completed":
+    case "completed":
       return "default";
+    case "unknown":
     default:
       return "default";
   }
@@ -117,52 +122,75 @@ const getItemStatusColor = (status: string) => {
     }
 };
 
-/* -------------------------
-   Mock data (replace with real)
-   ------------------------- */
-const mockStats = [
-  { label: "Total Auctions", value: 128, color: "#1976d2", trend: "+8%", icon: <GavelIcon /> },
-  { label: "Active Bids", value: 43, color: "#2e7d32", trend: "+4.2%", icon: <MonetizationOnIcon /> },
-  { label: "Participants", value: 769, color: "#9c27b0", trend: "+2.1%", icon: <PeopleIcon /> },
-  { label: "Revenue", value: "$24.5k", color: "#ed6c02", trend: "+12%", icon: <TrendingUpIcon /> }
-];
-
-const mockLicense = {
-  status: "Active",
-  type: "Auctioneer Pro",
-  licenseNumber: "AU-2024-0012",
-  issuedDate: "2024-03-04",
-  expiry: "2026-03-04",
-  renewalFee: "$120"
+// Helper to format end time (e.g., "in 2h", "Aug 10", "Closed")
+const formatEndTime = (auction_end: string | null) => {
+  if (!auction_end) return "N/A";
+  const endDate = new Date(auction_end);
+  const now = new Date();
+  const diffMs = endDate.getTime() - now.getTime();
+  if (diffMs < 0) return "Closed";
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  if (diffHours < 24) return `in ${diffHours}h`;
+  return endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
-const mockNotifications = Array.from({ length: 12 }).map((_, i) => ({
-  id: i + 1,
-  type: i % 3 === 0 ? "bid" : i % 3 === 1 ? "reminder" : "license",
-  message: i % 3 === 0 ? `New bid #${i + 1} placed` : i % 3 === 1 ? `Reminder: Auction #${i + 1}` : `License update #${i + 1}`,
-  time: `${i + 1}h ago`
-}));
+// Helper to format currency
+const formatCurrency = (value: number | string) => {
+  const num = typeof value === 'string' ? parseFloat(value) : value;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num);
+};
 
-const mockAuctions = [
-  { id: 1, title: "Antique Vase", image: "/images/vase.jpg", status: "Live", category: "Antiques", currentBid: "$320", bids: 12, participants: 8, endTime: "in 2h" },
-  { id: 2, title: "Vintage Watch", image: "/images/watch.jpg", status: "Upcoming", category: "Watches", currentBid: "$0", bids: 0, participants: 0, endTime: "Aug 10" },
-  { id: 3, title: "Signed Jersey", image: "/images/jersey.jpg", status: "Completed", category: "Sports Memorabilia", currentBid: "$1,200", bids: 18, participants: 14, endTime: "Closed" },
-  { id: 4, title: "Retro Radio", image: "/images/radio.jpg", status: "Live", category: "Electronics", currentBid: "$85", bids: 5, participants: 4, endTime: "in 3h" },
-  { id: 5, title: "Oil Painting", image: "/images/painting.jpg", status: "Upcoming", category: "Art", currentBid: "$0", bids: 0, participants: 0, endTime: "Aug 20" },
-  { id: 6, title: "Vintage Camera", image: "/images/camera.jpg", status: "Completed", category: "Photography", currentBid: "$520", bids: 22, participants: 16, endTime: "Closed" },
-  { id: 7, title: "Rare Book", image: "/images/book.jpg", status: "Live", category: "Books", currentBid: "$75", bids: 3, participants: 2, endTime: "in 1h" },
-  { id: 8, title: "Porcelain Bowl", image: "/images/bowl.jpg", status: "Upcoming", category: "Antiques", currentBid: "$0", bids: 0, participants: 0, endTime: "Aug 25" },
+// Transform backend stats object to UI array format
+const transformStats = (stats: any, revenue: number) => [
+  { 
+    label: "Total Auctions", 
+    value: stats.total_auctions.toString(), 
+    color: "#1976d2", 
+    trend: "+8%", 
+    icon: <GavelIcon /> 
+  },
+  { 
+    label: "Active Bids", 
+    value: stats.active_bids.toString(), 
+    color: "#2e7d32", 
+    trend: "+4.2%", 
+    icon: <MonetizationOnIcon /> 
+  },
+  { 
+    label: "Participants", 
+    value: stats.participants.toString(), 
+    color: "#9c27b0", 
+    trend: "+2.1%", 
+    icon: <PeopleIcon /> 
+  },
+  { 
+    label: "Revenue", 
+    value: formatCurrency(revenue), 
+    color: "#ed6c02", 
+    trend: "+12%", 
+    icon: <TrendingUpIcon /> 
+  }
 ];
 
+// Transform backend auctions to UI format, including full image URL
+const transformAuctions = (auctions: any[]) => auctions.map(a => ({
+  ...a,
+  currentBid: formatCurrency(a.current_bid),
+  start_price: formatCurrency(a.start_price),
+  endTime: formatEndTime(a.auction_end),
+  image: a.image ? `http://localhost:8000${a.image}` : "/images/placeholder.jpg", // Full backend URL or local fallback
+  status: a.status.charAt(0).toUpperCase() + a.status.slice(1), // Capitalize status
+  category: a.category || "Uncategorized"
+}));
 
 /* -------------------------
-   Dashboard component
-   ------------------------- */
+   Dashboard component
+   ------------------------- */
 
 export default function Dashboard() {
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const [darkMode, setDarkMode] = useState(prefersDark);
-  const { user, loading: authLoading } = useAuth();
+  const { user, token, loading: authLoading } = useAuth();
 
   // header view state: "dashboard" or "reviewSeller"
   const [view, setView] = useState<"dashboard" | "reviewSeller">("dashboard");
@@ -179,6 +207,15 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
 
+  // New states for Dashboard data
+  const [dashboardData, setDashboardData] = useState({
+    stats: [],
+    license: null,
+    notifications: [],
+    auctions: [],
+  });
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState(null);
 
   const theme = useMemo(
     () =>
@@ -206,7 +243,7 @@ export default function Dashboard() {
   const handleCloseAuction = (id: number | string) => console.log("Close", id);
 
   // Filter auctions by search query (title or category)
-  const filteredAuctions = mockAuctions.filter(a =>
+  const filteredAuctions = dashboardData.auctions.filter(a =>
     (a.title + " " + a.category).toLowerCase().includes(auctionQuery.toLowerCase())
   );
 
@@ -220,7 +257,6 @@ export default function Dashboard() {
     setAuctionQuery(e.target.value);
     setPage(0);
   };
-
 
     // === New State for Modal and Selected Item ===
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -409,6 +445,66 @@ const handleRejectItem = async (itemId, reason) => {
 
   const router = useRouter();
 
+  // New useEffect for fetching Dashboard data from backend
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      if (!authLoading && user?.id) {
+        setDashboardLoading(true);
+        setDashboardError(null);
+        try {
+          // Fetch from backend URL: /auctioneer/{auctioneer_id}/dashboard/
+          const rawData = await fetchAuctioneerDashboard.getauctioneerDashboard(user.id, token);
+          // Transform raw data to match UI expectations
+          const transformedStats = transformStats(rawData.stats, rawData.stats.revenue);
+          const transformedAuctions = transformAuctions(rawData.auctions || []);
+          setDashboardData({
+            stats: transformedStats,
+            license: {
+              ...rawData.license,
+              type: "Auctioneer Pro", // Hardcoded fallback
+              licenseNumber: rawData.license.license_number || `AU-2025-${user.id}`, // Use actual if available, else fallback
+              issuedDate: rawData.license.issue_date || "2025-01-01", // Use actual if available, else fallback
+              expiry: rawData.license.expiry_date ? new Date(rawData.license.expiry_date).toISOString().split('T')[0] : "N/A",
+              renewalFee: `$${rawData.license.renewal_fee}`
+            },
+            notifications: rawData.notifications || [], // Empty, so fallback message will show
+            auctions: transformedAuctions,
+          });
+        } catch (err) {
+          console.error("Failed to fetch dashboard data:", err);
+          setDashboardError("Failed to load dashboard data. Please try again.");
+        } finally {
+          setDashboardLoading(false);
+        }
+      }
+    };
+    fetchDashboardData();
+  }, [authLoading, user?.id, token]);
+
+  // Fallback to empty arrays/objects if loading or error
+  if (dashboardLoading) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Box sx={{ p: 3, display: "flex", justifyContent: "center", alignItems: "center", height: "50vh" }}>
+          <CircularProgress />
+        </Box>
+      </ThemeProvider>
+    );
+  }
+
+  if (dashboardError) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Box sx={{ p: 3 }}>
+          <Typography color="error">{dashboardError}</Typography>
+          <Button onClick={() => window.location.reload()}>Retry</Button>
+        </Box>
+      </ThemeProvider>
+    );
+  }
+
   
   const renderReviewSellerItems = () => (
     <Card style={{
@@ -508,7 +604,7 @@ const handleRejectItem = async (itemId, reason) => {
                     width: '80px',
                     height: '80px',
                     borderRadius: '8px',
-                    background: `url(http://127.0.0.1:8000${item.image})`,
+                    background: `ur[](http://127.0.0.1:8000${item.image})`,
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
                     flexShrink: 0
@@ -637,10 +733,10 @@ const handleRejectItem = async (itemId, reason) => {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Box>
             <Typography variant="h5" sx={{ fontWeight: 700 }}>
-              Auctioneer Dashboard
+              {view === "reviewSeller" ? "Review Seller Items" : "Auctioneer Dashboard"}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Manage auctions, view stats and notifications
+              {view === "reviewSeller" ? "Manage and approve seller submissions" : "Manage auctions, view stats and notifications"}
             </Typography>
           </Box>
 
@@ -665,7 +761,7 @@ const handleRejectItem = async (itemId, reason) => {
             
 
             <IconButton>
-              <Badge badgeContent={mockNotifications.length} color="error">
+              <Badge badgeContent={dashboardData.notifications.length} color="error">
                 <NotificationsIcon />
               </Badge>
             </IconButton>
@@ -684,7 +780,7 @@ const handleRejectItem = async (itemId, reason) => {
           <>
             {/* Stats Cards */}
             <Grid container spacing={3} justifyContent="center" sx={{ mb: 3 }}>
-              {mockStats.map((stat, idx) => (
+              {dashboardData.stats.map((stat, idx) => (
                 <Grid item xs={12} sm={6} md={3} key={idx}>
                   <Card sx={(t) => ({ ...cardBaseSx(t), transition: "transform 0.18s ease", cursor: "pointer" })}>
                     <CardContent sx={cardContentSx}>
@@ -737,31 +833,37 @@ const handleRejectItem = async (itemId, reason) => {
                       <AccountCircleIcon color="primary" /> License Status
                     </Typography>
 
-                    <Box sx={{ mb: 2 }}>
-                      <Chip label={mockLicense.status} color="success" sx={{ mb: 1 }} />
-                      <Typography variant="body2" color="text.secondary">
-                        <strong>License Type:</strong> {mockLicense.type}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        <strong>License Number:</strong> {mockLicense.licenseNumber}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        <strong>Issued Date:</strong> {mockLicense.issuedDate}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        <strong>Expiry Date:</strong> {mockLicense.expiry}
-                      </Typography>
+                    {dashboardData.license ? (
+                      <>
+                        <Box sx={{ mb: 2 }}>
+                          <Chip label={dashboardData.license.status} color="success" sx={{ mb: 1 }} />
+                          <Typography variant="body2" color="text.secondary">
+                            <strong>License Type:</strong> {dashboardData.license.type}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            <strong>License Number:</strong> {dashboardData.license.licenseNumber}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            <strong>Issued Date:</strong> {dashboardData.license.issuedDate}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            <strong>Expiry Date:</strong> {dashboardData.license.expiry}
+                          </Typography>
 
-                      <Box sx={{ bgcolor: "info.light", p: 1.5, borderRadius: 1, border: "1px solid", borderColor: "info.main" }}>
-                        <Typography variant="body2" sx={{ color: "black", fontWeight: 600 }}>
-                          Renewal Fee: {mockLicense.renewalFee}
-                        </Typography>
-                      </Box>
-                    </Box>
+                          <Box sx={{ bgcolor: "info.light", p: 1.5, borderRadius: 1, border: "1px solid", borderColor: "info.main" }}>
+                            <Typography variant="body2" sx={{ color: "black", fontWeight: 600 }}>
+                              Renewal Fee: {dashboardData.license.renewalFee}
+                            </Typography>
+                          </Box>
+                        </Box>
 
-                    <Button variant="outlined" fullWidth sx={{ borderRadius: 1, textTransform: "none", fontWeight: 600 }}>
-                      Renew License
-                    </Button>
+                        <Button variant="outlined" fullWidth sx={{ borderRadius: 1, textTransform: "none", fontWeight: 600 }}>
+                          Renew License
+                        </Button>
+                      </>
+                    ) : (
+                      <Typography color="text.secondary">No license data available.</Typography>
+                    )}
                   </CardContent>
                 </Card>
 
@@ -774,7 +876,7 @@ const handleRejectItem = async (itemId, reason) => {
 
                     {/* Scrollable notifications */}
                     <List sx={{ p: 0, maxHeight: 385, overflow: "auto" }}>
-                      {mockNotifications.map((n) => (
+                      {dashboardData.notifications.map((n) => (
                         <React.Fragment key={n.id}>
                           <ListItem sx={{ py: 1 }}>
                             <ListItemAvatar>
@@ -800,6 +902,11 @@ const handleRejectItem = async (itemId, reason) => {
                           <Divider />
                         </React.Fragment>
                       ))}
+                      {dashboardData.notifications.length === 0 && (
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", py: 2 }}>
+                          No notifications yet.
+                        </Typography>
+                      )}
                     </List>
                   </CardContent>
                 </Card>
@@ -923,14 +1030,14 @@ const handleRejectItem = async (itemId, reason) => {
                                 </Box>
 
                                 <Box sx={{ display: "flex", gap: 1 }}>
-                                  <Button size="small" variant="outlined" startIcon={<VisibilityIcon />} onClick={() => handleViewAuction(auction)} sx={{ flex: 1, textTransform: "none" }}>View</Button>
+                                  <Button size="small" variant="outlined" startIcon={<VisibilityIcon />}  onClick={() => router.push(`/product2/${auction.id}`)}  sx={{ flex: 1, textTransform: "none" }}>View</Button>
 
-                                  {auction.status === "Live" ? (
+                                  {auction.status.toLowerCase() === "live" ? (
                                     <Button size="small" variant="contained" color="error" onClick={() => handleCloseAuction(auction.id)} sx={{ flex: 1, textTransform: "none" }}>
                                       Close
                                     </Button>
                                   ) : (
-                                    <Button size="small" variant="outlined" startIcon={<EditIcon />} sx={{ flex: 1, textTransform: "none" }}>
+                                    <Button size="small" variant="outlined" startIcon={<EditIcon />} onClick={() => router.push(`/items/${auction.id}`)} sx={{ flex: 1, textTransform: "none" }}>
                                       Edit
                                     </Button>
                                   )}

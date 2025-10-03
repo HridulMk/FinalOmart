@@ -9,10 +9,11 @@ interface AuctionItem {
   title: string;
   description: string;
   image: string | null;
-  auction_status: "live" | "upcoming" | "ended";
+  auction_status: "live" | "upcoming" | "ended" | string;
   price?: number;
   category?: string;
-  auction_end?: string; // Assume end time is provided by the API
+  auction_end?: string;
+   // Assume end time is provided by the API
 }
 
 const ITEM_CATEGORY_CHOICES = [
@@ -57,7 +58,7 @@ const ExplorePage: React.FC = () => {
     const fetchAuctions = async () => {
       setLoading(true);
       try {
-        const response = await api.get("/auctions/", { params: { limit: 50 } });
+        const response = await api.get("/auctions/", { params: { limit: 100 } });
         const fetchedAuctions: AuctionItem[] = Array.isArray(response.data)
           ? response.data
           : response.data.results || [];

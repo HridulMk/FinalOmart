@@ -16,7 +16,7 @@ export interface AuctionItem {
   image?: File | string; 
   status?: 'live' | 'upcoming' | 'ended';
   category?: string;
-  auction_status?: 'live' | 'upcoming' | 'ended'; // New field for auction status
+  auction_status?: 'live' | 'upcoming' | 'ended' | string ; // New field for auction status
   
   // New fields for auction details
   auction_start?: string; // Corresponds to Django's auction_start
@@ -100,8 +100,12 @@ export const calculateBidLimits = (item: AuctionItem | null | undefined, bidHist
 
   return { minimumBid, maximumBid };
 };
+function authHeaders(token?: string) {
+  return token
+    ? { Authorization: `Bearer ${token}` }
+    : {};
+}
 
-const authHeaders = (token?: string) => (token ? { Authorization: `Bearer ${token}` } : {});
 
 export const auctionService = {
 
@@ -112,7 +116,7 @@ export const auctionService = {
   // ----------------------
   async getBidHistory(auctionId: number, token?: string): Promise<Bid[]> {
     const res = await api.get(`/buyer/bids/history/${auctionId}/`, { headers: authHeaders(token) });
-    return res.data.results || [];
+    return res.data.results || res.data || [];
   },
 
   async placeBid(auctionId: number, amount: number, token?: string): Promise<Bid> {
